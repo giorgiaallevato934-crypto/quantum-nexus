@@ -32,6 +32,15 @@ jobs:
 
       - name: Build
         run: npm run build
+        env:
+          VITE_DEEPSEEK_API_KEY: ${{ secrets.VITE_DEEPSEEK_API_KEY }}
+          VITE_USE_PROXY: ${{ secrets.VITE_USE_PROXY }}
+          VITE_PROXY_URL: ${{ secrets.VITE_PROXY_URL }}
+          VITE_VOLC_AK: ${{ secrets.VITE_VOLC_AK }}
+          VITE_VOLC_SK: ${{ secrets.VITE_VOLC_SK }}
+          VITE_REGION: ${{ secrets.VITE_REGION }}
+          VITE_SERVICE: ${{ secrets.VITE_SERVICE }}
+          VITE_HOST: ${{ secrets.VITE_HOST }}
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
