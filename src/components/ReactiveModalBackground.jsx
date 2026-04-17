@@ -1,8 +1,7 @@
 import React, { memo, useState, useEffect, useRef } from 'react';
 import { Loader2, AlertTriangle, ShieldAlert, X, Send, Zap, CheckCircle, XCircle, Compass } from 'lucide-react';
 import { imageCache, imageListeners, updateImageCache } from '../utils/imageCache.js';
-import { fetchJsonDeepSeek, triggerImageGen } from '../utils/api.js';
-import { DEEPSEEK_API_KEY } from '../config/constants.js';
+import { fetchJsonDeepSeek, fetchDeepSeek, triggerImageGen } from '../utils/api.js';
 import { PREDEFINED_GRAPHS } from '../data/graphs.js';
 import { checkLocalRecipe } from '../data/recipes.js';
 
@@ -254,19 +253,14 @@ const EntityChatModal = ({ node, onClose }) => {
       setIsTyping(true);
       setChatLog([{ role: 'ai', content: '' }]);
       try {
-        const response = await fetch("https://api.deepseek.com/chat/completions", {
-          method: "POST",
-          headers: { "Authorization": `Bearer ${DEEPSEEK_API_KEY}`, "Content-Type": "application/json" },
-          body: JSON.stringify({
-            model: "deepseek-chat", 
-            stream: true,
-            messages: [{
-              role: "system",
-              content: `你现在的身份是实体化身的“${node.zh} (${node.en})”。你是哈佛大学风格的科学考官。
-              要求：请直接生成你的开场白。开场白必须以第一人称介绍你自己，并且紧接着用英文向玩家抛出一个与你物理特性相关的【极简小测验/问题】。引导玩家思考。不要自己直接说出答案。`
-            }]
-          })
-        });
+        const response = await fetchDeepSeek(
+          [{
+            role: "system",
+            content: `你现在的身份是实体化身的"${node.zh} (${node.en})"。你是哈佛大学风格的科学考官。
+            要求：请直接生成你的开场白。开场白必须以第一人称介绍你自己，并且紧接着用英文向玩家抛出一个与你物理特性相关的【极简小测验/问题】。引导玩家思考。不要自己直接说出答案。`,
+          }],
+          { stream: true }
+        );
         
         if (!response.ok) {
           const errText = await response.text();
@@ -329,11 +323,7 @@ const EntityChatModal = ({ node, onClose }) => {
         { role: "user", content: userMsg }
       ];
 
-      const response = await fetch("https://api.deepseek.com/chat/completions", {
-        method: "POST",
-        headers: { "Authorization": `Bearer ${DEEPSEEK_API_KEY}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: "deepseek-chat", stream: true, temperature: 0.7, messages })
-      });
+      const response = await fetchDeepSeek(messages, { stream: true, temperature: 0.7 });
 
       if (!response.ok) {
         const errText = await response.text();

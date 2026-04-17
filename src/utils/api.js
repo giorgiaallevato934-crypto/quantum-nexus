@@ -1,4 +1,7 @@
 import { HOST, REGION, SERVICE, VOLC_AK, VOLC_SK, DEEPSEEK_API_KEY } from '../config/constants.js';
+
+const USE_DEEPSEEK_PROXY = !DEEPSEEK_API_KEY;
+const USE_VOLC_PROXY = !VOLC_AK || !VOLC_SK;
 import { imageCache, updateImageCache } from './imageCache.js';
 import { httpLimiter, taskLimiter } from './requestQueue.js';
 
@@ -38,6 +41,19 @@ async function getVolcAuthHeaders(method, path, query, bodyStr) {
 
 const fetchVolcengineAPI = async (action, payload) => {
   return httpLimiter.add(async () => {
+    // 如果环境变量中没有 AK/SK，走服务端代理
+    if (USE_VOLC_PROXY) {
+      const res = await fetch('/api/volc', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, payload }),
+      });
+      const data = await res.json();
+      if (data.error) throw new Error(data.error);
+      if (data.code === 50429 || data.code === 50430) throw new Error(`Rate Limit Hit: ${data.message}`);
+      return data;
+    }
+
     const query = { Action: action, Version: '2022-08-31' };
     const bodyStr = JSON.stringify(payload);
     const headers = await getVolcAuthHeaders('POST', '/', query, bodyStr);
@@ -130,13 +146,23 @@ const triggerImageGen = async (node) => {
   }
 };
 
+const fetchDeepSeek = async (messages, options = {}) => {
+  const url = USE_DEEPSEEK_PROXY ? '/api/deepseek' : 'https://api.deepseek.com/chat/completions';
+  const headers = USE_DEEPSEEK_PROXY
+    ? { 'Content-Type': 'application/json' }
+    : { 'Authorization': `Bearer ${DEEPSEEK_API_KEY}`, 'Content-Type': 'application/json' };
+  const body = { model: 'deepseek-chat', messages, ...options };
+  
+  return fetch(url, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(body),
+  });
+};
+
 const fetchJsonDeepSeek = async (messages, retries = 3) => {
   try {
-    const response = await fetch("https://api.deepseek.com/chat/completions", {
-      method: "POST",
-      headers: { "Authorization": `Bearer ${DEEPSEEK_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: "deepseek-chat", response_format: { type: "json_object" }, messages })
-    });
+    const response = await fetchDeepSeek(messages, { response_format: { type: "json_object" } });
     const data = await response.json();
     let text = data.choices[0].message.content;
     const startIdx = text.indexOf('{');
@@ -152,4 +178,4 @@ const fetchJsonDeepSeek = async (messages, retries = 3) => {
   }
 };
 
-export { sha256, hmacSha256, getVolcAuthHeaders, fetchVolcengineAPI, triggerImageGen, fetchJsonDeepSeek };
+export { sha256, hmacSha256, getVolcAuthHeaders, fetchVolcengineAPI, triggerImageGen, fetchJsonDeepSeek, fetchDeepSeek };

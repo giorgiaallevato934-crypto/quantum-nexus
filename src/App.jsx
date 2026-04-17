@@ -6,7 +6,7 @@ import {
   Activity, Cpu, Globe, Layers, Shield, Rocket, Wifi, Command, Box, Telescope,
   HelpCircle, CheckCircle, XCircle, ShieldAlert, ListX, Network, Zap
 } from 'lucide-react';
-import { DEEPSEEK_API_KEY, USE_PROXY, PROXY_URL } from './config/constants.js';
+import { fetchDeepSeek } from './utils/api.js';
 import { ALCHEMY_RECIPES, checkLocalRecipe } from './data/recipes.js';
 import { PREDEFINED_WIKIS } from './data/wikis.js';
 import { PREDEFINED_GRAPHS } from './data/graphs.js';
@@ -400,13 +400,10 @@ const ModalVocabularySlot = memo(({ node, onLoadingChange }) => {
       setWikiData(""); 
       const fetchWikiStream = async () => {
         try {
-          const response = await fetch("https://api.deepseek.com/chat/completions", {
-            method: "POST", headers: { "Authorization": `Bearer ${DEEPSEEK_API_KEY}`, "Content-Type": "application/json" },
-            body: JSON.stringify({
-              model: "deepseek-chat", stream: true, max_tokens: 100, temperature: 0.3, 
-              messages: [{ role: "system", content: "请直接输出230字以内的客观科普文案，解释该概念的科学定义或核心原理。要求内容完整、有深度，但绝对不能超过230个字。" }, { role: "user", content: `目标：${node.zh} (${node.en})` }]
-            })
-          });
+          const response = await fetchDeepSeek(
+            [{ role: "system", content: "请直接输出230字以内的客观科普文案，解释该概念的科学定义或核心原理。要求内容完整、有深度，但绝对不能超过230个字。" }, { role: "user", content: `目标：${node.zh} (${node.en})` }],
+            { stream: true, max_tokens: 100, temperature: 0.3 }
+          );
           
           if (!response.ok) {
             const errText = await response.text();
@@ -743,19 +740,14 @@ const EntityChatModal = ({ node, onClose }) => {
       setIsTyping(true);
       setChatLog([{ role: 'ai', content: '' }]);
       try {
-        const response = await fetch("https://api.deepseek.com/chat/completions", {
-          method: "POST",
-          headers: { "Authorization": `Bearer ${DEEPSEEK_API_KEY}`, "Content-Type": "application/json" },
-          body: JSON.stringify({
-            model: "deepseek-chat", 
-            stream: true,
-            messages: [{
-              role: "system",
-              content: `你现在的身份是实体化身的“${node.zh} (${node.en})”。你是哈佛大学风格的科学考官。
-              要求：请直接生成你的开场白。开场白必须以第一人称介绍你自己，并且紧接着用英文向玩家抛出一个与你物理特性相关的【极简小测验/问题】。引导玩家思考。不要自己直接说出答案。`
-            }]
-          })
-        });
+        const response = await fetchDeepSeek(
+          [{
+            role: "system",
+            content: `你现在的身份是实体化身的"${node.zh} (${node.en})"。你是哈佛大学风格的科学考官。
+            要求：请直接生成你的开场白。开场白必须以第一人称介绍你自己，并且紧接着用英文向玩家抛出一个与你物理特性相关的【极简小测验/问题】。引导玩家思考。不要自己直接说出答案。`,
+          }],
+          { stream: true }
+        );
         
         if (!response.ok) {
           const errText = await response.text();
@@ -818,11 +810,7 @@ const EntityChatModal = ({ node, onClose }) => {
         { role: "user", content: userMsg }
       ];
 
-      const response = await fetch("https://api.deepseek.com/chat/completions", {
-        method: "POST",
-        headers: { "Authorization": `Bearer ${DEEPSEEK_API_KEY}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: "deepseek-chat", stream: true, temperature: 0.7, messages })
-      });
+      const response = await fetchDeepSeek(messages, { stream: true, temperature: 0.7 });
 
       if (!response.ok) {
         const errText = await response.text();

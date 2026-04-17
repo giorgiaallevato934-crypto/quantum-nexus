@@ -1,9 +1,9 @@
 import React, { memo, useState, useEffect } from 'react';
 import { Loader2, AlertTriangle, ShieldAlert } from 'lucide-react';
 import { dictCache, wikiCache } from '../utils/imageCache.js';
-import { fetchJsonDeepSeek, triggerImageGen } from '../utils/api.js';
+import { fetchJsonDeepSeek, fetchDeepSeek, triggerImageGen } from '../utils/api.js';
 import { PREDEFINED_WIKIS } from '../data/wikis.js';
-import { DEEPSEEK_API_KEY } from '../config/constants.js';
+
 
 
 // 图片已禁�?- 返回纯色背景
@@ -130,13 +130,10 @@ const ModalVocabularySlot = memo(({ node, onLoadingChange }) => {
       setWikiData(""); 
       const fetchWikiStream = async () => {
         try {
-          const response = await fetch("https://api.deepseek.com/chat/completions", {
-            method: "POST", headers: { "Authorization": `Bearer ${DEEPSEEK_API_KEY}`, "Content-Type": "application/json" },
-            body: JSON.stringify({
-              model: "deepseek-chat", stream: true, max_tokens: 100, temperature: 0.3, 
-              messages: [{ role: "system", content: "请直接输出230字以内的客观科普文案，解释该概念的科学定义或核心原理。要求内容完整、有深度，但绝对不能超过230个字。" }, { role: "user", content: `目标：${node.zh} (${node.en})` }]
-            })
-          });
+          const response = await fetchDeepSeek(
+            [{ role: "system", content: "请直接输出230字以内的客观科普文案，解释该概念的科学定义或核心原理。要求内容完整、有深度，但绝对不能超过230个字。" }, { role: "user", content: `目标：${node.zh} (${node.en})` }],
+            { stream: true, max_tokens: 100, temperature: 0.3 }
+          );
           
           if (!response.ok) {
             const errText = await response.text();
